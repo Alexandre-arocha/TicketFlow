@@ -4,6 +4,38 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
 ---
 
+## [2.1] - 2026-06-16
+
+### 🎨 Design System e Modernização da Interface
+
+#### ✨ Adicionado
+- **Design System próprio** em `main.py`:
+  - Tokens de cor (`THEMES`), tipografia (`FONTS`) e espaçamento (`SP`)
+  - Temas **claro** e **escuro** com paleta completa
+  - Tons semânticos por status (`STATUS_TONE`) e prioridade (`PRIORIDADE_TONE`)
+  - Função `aplicar_tema(root, nome)` que configura os estilos `ttk`
+- **Interface gráfica modernizada** (migrada de tkinter cru para `ttk`):
+  - Barra de estatísticas (total, abertos, em andamento, críticos)
+  - Lista em tabela (`Treeview`) com linhas coloridas por prioridade
+  - Filtros por status/prioridade e busca em tempo real
+  - Painel de detalhes com comentários e histórico
+  - **Alternância de tema claro/escuro** com um clique
+  - Diálogos de status/prioridade com seleção (combobox) em vez de texto livre
+- Janelas pública (`abrir_chamado`) e de cadastro (`create_account`) também
+  passaram a usar o design system.
+- Novos testes de lógica: comentários, relatório, autenticação e design system.
+
+#### 🔧 Corrigido / Melhorado
+- **Núcleo desacoplado da GUI**: o tkinter agora é importado de forma
+  preguiçosa. Modelos, persistência, lógica e CLI funcionam em ambientes sem
+  tkinter ou sem display (antes, qualquer `import main` falhava sem tkinter).
+- **Testes rodam headless**: o teste de tkinter é pulado quando a biblioteca
+  não está disponível, em vez de quebrar toda a suíte.
+- **README atualizado** para refletir os arquivos reais do projeto e documentar
+  o design system (versões anteriores referenciavam arquivos inexistentes).
+
+---
+
 ## [2.0] - 2025-12-24
 
 ### 🎉 NOVO - Interface Gráfica Completa
