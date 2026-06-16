@@ -488,207 +488,536 @@ class SistemaTickets:
         relatorio += "\n╚════════════════════════════════════════════════════════════════════╝"
         return relatorio
 
-# Embedded compact GUI + CLI (merged to reduce file count)
-import tkinter as tk
-from tkinter import Tk, Frame, Listbox, Scrollbar, Button, Label, Entry, Text, END, Toplevel, StringVar, OptionMenu, messagebox, simpledialog
+
+# =============================================================================
+# DESIGN SYSTEM — tokens de design, temas e estilos ttk
+# =============================================================================
+# A interface gráfica usa tkinter, importado de forma preguiçosa (lazy) dentro
+# das funções/métodos. Assim o núcleo (modelos, persistência, lógica e CLI)
+# continua funcionando mesmo em ambientes sem tkinter ou sem display gráfico.
+
+THEMES = {
+    "claro": {
+        "nome": "Claro",
+        "bg": "#f4f6fb",
+        "surface": "#ffffff",
+        "surface_alt": "#eef1f7",
+        "border": "#d8dee9",
+        "text": "#1f2933",
+        "text_muted": "#6b7280",
+        "primary": "#2563eb",
+        "primary_hover": "#1d4ed8",
+        "on_primary": "#ffffff",
+        "sidebar": "#1f2a44",
+        "sidebar_text": "#e6eaf2",
+        "success": "#16a34a",
+        "warning": "#d97706",
+        "danger": "#dc2626",
+        "info": "#0891b2",
+        "selection": "#dbeafe",
+    },
+    "escuro": {
+        "nome": "Escuro",
+        "bg": "#0f172a",
+        "surface": "#1e293b",
+        "surface_alt": "#243044",
+        "border": "#334155",
+        "text": "#e2e8f0",
+        "text_muted": "#94a3b8",
+        "primary": "#3b82f6",
+        "primary_hover": "#2563eb",
+        "on_primary": "#ffffff",
+        "sidebar": "#0b1220",
+        "sidebar_text": "#cbd5e1",
+        "success": "#22c55e",
+        "warning": "#f59e0b",
+        "danger": "#ef4444",
+        "info": "#06b6d4",
+        "selection": "#1e3a8a",
+    },
+}
+
+FONT_FAMILY = "Helvetica"
+FONTS = {
+    "h1": (FONT_FAMILY, 18, "bold"),
+    "h2": (FONT_FAMILY, 13, "bold"),
+    "body": (FONT_FAMILY, 10),
+    "body_bold": (FONT_FAMILY, 10, "bold"),
+    "small": (FONT_FAMILY, 9),
+    "stat": (FONT_FAMILY, 22, "bold"),
+    "mono": ("Courier New", 10),
+}
+
+# escala de espaçamento (múltiplos de 4px)
+SP = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24}
+
+# tons semânticos por status e prioridade (mapeiam para um token de cor do tema)
+STATUS_TONE = {
+    "aberto": "danger",
+    "reaberto": "danger",
+    "em_andamento": "info",
+    "pausado": "warning",
+    "resolvido": "success",
+    "fechado": "text_muted",
+}
+PRIORIDADE_TONE = {
+    "CRITICA": "danger",
+    "ALTA": "warning",
+    "MEDIA": "info",
+    "BAIXA": "success",
+}
+STATUS_ICON = {
+    "aberto": "🔴", "em_andamento": "🟡", "pausado": "⏸️",
+    "resolvido": "✅", "fechado": "⬛", "reaberto": "🔄",
+}
+PRIORIDADE_ICON = {
+    "CRITICA": "🔥", "ALTA": "⚠️", "MEDIA": "📌", "BAIXA": "💤",
+}
+
+
+def aplicar_tema(root, theme_name="claro"):
+    """Configura ttk.Style com os tokens do tema escolhido e devolve a paleta.
+
+    Importa tkinter de forma preguiçosa. ``theme_name`` deve ser uma chave de
+    ``THEMES`` (ex.: ``"claro"`` ou ``"escuro"``).
+    """
+    from tkinter import ttk
+
+    palette = THEMES.get(theme_name, THEMES["claro"])
+    style = ttk.Style(root)
+    try:
+        style.theme_use("clam")
+    except Exception:
+        pass
+
+    root.configure(bg=palette["bg"])
+
+    style.configure("TFrame", background=palette["bg"])
+    style.configure("Surface.TFrame", background=palette["surface"])
+    style.configure("Card.TFrame", background=palette["surface"], relief="flat")
+    style.configure("Sidebar.TFrame", background=palette["sidebar"])
+    style.configure("Header.TFrame", background=palette["sidebar"])
+
+    style.configure("TLabel", background=palette["bg"], foreground=palette["text"], font=FONTS["body"])
+    style.configure("Surface.TLabel", background=palette["surface"], foreground=palette["text"], font=FONTS["body"])
+    style.configure("Muted.TLabel", background=palette["surface"], foreground=palette["text_muted"], font=FONTS["small"])
+    style.configure("Title.TLabel", background=palette["sidebar"], foreground="#ffffff", font=FONTS["h1"])
+    style.configure("Subtitle.TLabel", background=palette["surface"], foreground=palette["text"], font=FONTS["h2"])
+    style.configure("Stat.TLabel", background=palette["surface"], foreground=palette["text"], font=FONTS["stat"])
+    style.configure("StatCap.TLabel", background=palette["surface"], foreground=palette["text_muted"], font=FONTS["small"])
+    style.configure("HeaderUser.TLabel", background=palette["sidebar"], foreground=palette["sidebar_text"], font=FONTS["body"])
+
+    def _btn(name, bg, hover, fg="#ffffff"):
+        style.configure(name, background=bg, foreground=fg, font=FONTS["body_bold"],
+                        borderwidth=0, focuscolor=bg, padding=(SP["md"], SP["sm"]))
+        style.map(name, background=[("active", hover), ("pressed", hover)],
+                  foreground=[("disabled", palette["text_muted"])])
+
+    _btn("Primary.TButton", palette["primary"], palette["primary_hover"])
+    _btn("Success.TButton", palette["success"], palette["success"])
+    _btn("Danger.TButton", palette["danger"], palette["danger"])
+    _btn("Warning.TButton", palette["warning"], palette["warning"])
+    style.configure("Ghost.TButton", background=palette["surface_alt"], foreground=palette["text"],
+                    font=FONTS["body_bold"], borderwidth=0, padding=(SP["md"], SP["sm"]))
+    style.map("Ghost.TButton", background=[("active", palette["border"])])
+
+    style.configure("TEntry", fieldbackground=palette["surface"], foreground=palette["text"],
+                    bordercolor=palette["border"], insertcolor=palette["text"], padding=SP["xs"])
+    style.configure("TCombobox", fieldbackground=palette["surface"], background=palette["surface"],
+                    foreground=palette["text"], arrowcolor=palette["text"], padding=SP["xs"])
+    style.configure("TSeparator", background=palette["border"])
+
+    style.configure("Treeview", background=palette["surface"], fieldbackground=palette["surface"],
+                    foreground=palette["text"], rowheight=30, borderwidth=0, font=FONTS["body"])
+    style.map("Treeview", background=[("selected", palette["selection"])],
+              foreground=[("selected", palette["text"])])
+    style.configure("Treeview.Heading", background=palette["surface_alt"], foreground=palette["text_muted"],
+                    font=FONTS["small"], relief="flat", padding=SP["sm"])
+    style.map("Treeview.Heading", background=[("active", palette["border"])])
+
+    return palette
+
+
+def _fmt_data(valor):
+    """Formata uma data ISO para ``dd/mm/AAAA HH:MM`` (com tolerância a erros)."""
+    try:
+        return datetime.fromisoformat(valor).strftime("%d/%m/%Y %H:%M")
+    except Exception:
+        return valor or "—"
 
 
 class InterfaceGUI:
-    def __init__(self):
+    """Interface gráfica moderna baseada em ttk e no design system do TicketFlow."""
+
+    def __init__(self, theme_name="claro"):
+        import tkinter as tk
+        from tkinter import ttk
+        self.tk = tk
+        self.ttk = ttk
         self.sistema = SistemaTickets()
-        self.root = Tk()
-        self.root.title("TicketFlow - Gerenciador de Chamados")
-        self.root.geometry("1200x650")
-        self.root.minsize(800, 540)
-        self.bg_color = "#f0f0f0"
-        self.sidebar_color = "#2c3e50"
-        self.button_color = "#3498db"
-        self.success_color = "#27ae60"
-        self.danger_color = "#e74c3c"
-        self.warning_color = "#f39c12"
-        self.root.configure(bg=self.bg_color)
-        self.usuario_atual = StringVar(value="Usuário")
+        self.theme_name = theme_name
+        self.root = tk.Tk()
+        self.root.title("TicketFlow — Gerenciador de Chamados")
+        self.root.geometry("1180x720")
+        self.root.minsize(960, 600)
+        self.usuario_var = tk.StringVar(value=self.sistema.usuario_atual)
+        self.search_var = tk.StringVar()
+        self.status_filter = tk.StringVar(value="Todos")
+        self.prioridade_filter = tk.StringVar(value="Todas")
+        self.palette = aplicar_tema(self.root, self.theme_name)
         self._build_ui()
-        self._refresh_list()
+        self.search_var.trace_add("write", lambda *a: self._refresh())
+        self._refresh()
 
+    # ----------------------------------------------------------------- UI
     def _build_ui(self):
-        header = Frame(self.root, bg=self.sidebar_color, height=48)
+        tk, ttk = self.tk, self.ttk
+        p = self.palette
+        for w in self.root.winfo_children():
+            w.destroy()
+
+        header = ttk.Frame(self.root, style="Header.TFrame", padding=(SP["lg"], SP["md"]))
         header.pack(side="top", fill="x")
-        header.pack_propagate(False)
-        Label(header, text="🎫 TicketFlow", bg=self.sidebar_color, fg="white", font=("Helvetica", 14, "bold")).pack(side="left", padx=12)
-        Label(header, textvariable=self.usuario_atual, bg=self.sidebar_color, fg="white").pack(side="right", padx=12)
+        ttk.Label(header, text="🎫 TicketFlow", style="Title.TLabel").pack(side="left")
+        ttk.Button(header, text=("🌙 Tema escuro" if self.theme_name == "claro" else "☀️ Tema claro"),
+                   style="Ghost.TButton", command=self._toggle_tema).pack(side="right")
+        self.user_badge = ttk.Label(header, text=f"👤 {self.sistema.usuario_atual}", style="HeaderUser.TLabel")
+        self.user_badge.pack(side="right", padx=SP["md"])
 
-        main_content = Frame(self.root, bg=self.bg_color)
-        main_content.pack(fill="both", expand=True)
+        body = ttk.Frame(self.root, style="TFrame", padding=SP["md"])
+        body.pack(fill="both", expand=True)
 
-        left_panel = Frame(main_content, bg=self.sidebar_color, width=340)
-        left_panel.pack(side="left", fill="y")
-        left_panel.pack_propagate(False)
+        # barra de estatísticas
+        stats_bar = ttk.Frame(body, style="TFrame")
+        stats_bar.pack(fill="x", pady=(0, SP["md"]))
+        self.stat_labels = {}
+        for key, cap in [("total", "Total"), ("abertos", "Abertos"),
+                         ("andamento", "Em andamento"), ("criticos", "Críticos")]:
+            card = ttk.Frame(stats_bar, style="Card.TFrame", padding=SP["md"])
+            card.pack(side="left", fill="x", expand=True, padx=(0, SP["sm"]))
+            val = ttk.Label(card, text="0", style="Stat.TLabel")
+            val.pack(anchor="w")
+            ttk.Label(card, text=cap, style="StatCap.TLabel").pack(anchor="w")
+            self.stat_labels[key] = val
 
-        user_frame = Frame(left_panel, bg=self.sidebar_color)
-        user_frame.pack(fill="x", padx=8, pady=8)
-        Label(user_frame, text="Usuário Atual:", bg=self.sidebar_color, fg="white").pack(anchor="w")
-        user_entry = Entry(user_frame)
-        user_entry.pack(fill="x", pady=4)
-        Button(user_frame, text="Definir Usuário", bg=self.success_color, fg="white", command=lambda: self._definir_usuario_campo(user_entry)).pack(fill="x")
+        content = ttk.Frame(body, style="TFrame")
+        content.pack(fill="both", expand=True)
 
-        search_frame = Frame(left_panel, bg=self.sidebar_color)
-        search_frame.pack(fill="x", padx=8, pady=8)
-        Label(search_frame, text="Pesquisar:", bg=self.sidebar_color, fg="white").pack(anchor="w")
-        self.search_var = StringVar()
-        self.search_var.trace("w", lambda *a: self._filtrar_lista())
-        Entry(search_frame, textvariable=self.search_var).pack(fill="x", pady=4)
+        # sidebar de filtros e ações
+        sidebar = ttk.Frame(content, style="Card.TFrame", padding=SP["md"])
+        sidebar.pack(side="left", fill="y")
+        sidebar.configure(width=240)
 
-        Label(left_panel, text="Tickets", bg=self.sidebar_color, fg="white").pack(anchor="w", padx=8, pady=(6, 0))
-        list_frame = Frame(left_panel, bg="white")
-        list_frame.pack(fill="both", expand=True, padx=8, pady=8)
-        self.listbox = Listbox(list_frame)
-        self.listbox.pack(side="left", fill="both", expand=True)
-        self.listbox.bind("<Double-Button-1>", lambda e: self._visualizar())
-        Scrollbar(list_frame, command=self.listbox.yview).pack(side="left", fill="y")
+        ttk.Label(sidebar, text="Usuário atual", style="Muted.TLabel").pack(anchor="w")
+        user_row = ttk.Frame(sidebar, style="Card.TFrame")
+        user_row.pack(fill="x", pady=(SP["xs"], SP["md"]))
+        ttk.Entry(user_row, textvariable=self.usuario_var, width=14).pack(side="left", fill="x", expand=True)
+        ttk.Button(user_row, text="OK", style="Success.TButton", command=self._definir_usuario,
+                   width=3).pack(side="left", padx=(SP["xs"], 0))
 
-        btn_frame = Frame(left_panel, bg=self.sidebar_color)
-        btn_frame.pack(fill="x", padx=8, pady=8)
-        Button(btn_frame, text="Novo", command=self._novo_ticket, bg=self.button_color, fg="white").pack(fill="x", pady=2)
-        Button(btn_frame, text="Visualizar", command=self._visualizar, bg=self.button_color, fg="white").pack(fill="x", pady=2)
-        Button(btn_frame, text="Relatório", command=self._gerar_relatorio, bg=self.button_color, fg="white").pack(fill="x", pady=2)
-        Button(btn_frame, text="Atualizar", command=self._refresh_list, bg="#95a5a6", fg="white").pack(fill="x", pady=2)
+        ttk.Label(sidebar, text="Pesquisar", style="Muted.TLabel").pack(anchor="w")
+        ttk.Entry(sidebar, textvariable=self.search_var).pack(fill="x", pady=(SP["xs"], SP["md"]))
 
-        right_panel = Frame(main_content, bg="white")
-        right_panel.pack(side="right", fill="both", expand=True, padx=10, pady=10)
-        Label(right_panel, text="Detalhes", bg="white", font=("Helvetica", 12, "bold")).pack(anchor="w")
-        self.text = Text(right_panel)
-        self.text.pack(fill="both", expand=True)
-        actions = Frame(right_panel, bg="white")
+        ttk.Label(sidebar, text="Status", style="Muted.TLabel").pack(anchor="w")
+        status_vals = ["Todos"] + [s.value.replace("_", " ").title() for s in StatusEnum]
+        cb1 = ttk.Combobox(sidebar, textvariable=self.status_filter, values=status_vals, state="readonly")
+        cb1.pack(fill="x", pady=(SP["xs"], SP["md"]))
+        cb1.bind("<<ComboboxSelected>>", lambda e: self._refresh())
+
+        ttk.Label(sidebar, text="Prioridade", style="Muted.TLabel").pack(anchor="w")
+        prio_vals = ["Todas"] + [pr.name for pr in PrioridadeEnum]
+        cb2 = ttk.Combobox(sidebar, textvariable=self.prioridade_filter, values=prio_vals, state="readonly")
+        cb2.pack(fill="x", pady=(SP["xs"], SP["md"]))
+        cb2.bind("<<ComboboxSelected>>", lambda e: self._refresh())
+
+        ttk.Separator(sidebar).pack(fill="x", pady=SP["sm"])
+        ttk.Button(sidebar, text="➕  Novo chamado", style="Primary.TButton",
+                   command=self._novo_ticket).pack(fill="x", pady=SP["xs"])
+        ttk.Button(sidebar, text="📋  Relatório", style="Ghost.TButton",
+                   command=self._gerar_relatorio).pack(fill="x", pady=SP["xs"])
+        ttk.Button(sidebar, text="🔄  Atualizar", style="Ghost.TButton",
+                   command=self._refresh).pack(fill="x", pady=SP["xs"])
+
+        # área central: lista + detalhes
+        center = ttk.Frame(content, style="TFrame")
+        center.pack(side="left", fill="both", expand=True, padx=(SP["md"], 0))
+
+        list_card = ttk.Frame(center, style="Card.TFrame", padding=SP["sm"])
+        list_card.pack(fill="both", expand=True)
+        cols = ("id", "titulo", "status", "prioridade", "atribuido")
+        self.tree = ttk.Treeview(list_card, columns=cols, show="headings", selectmode="browse")
+        for c, txt, w in [("id", "ID", 90), ("titulo", "TÍTULO", 320),
+                          ("status", "STATUS", 150), ("prioridade", "PRIORIDADE", 130),
+                          ("atribuido", "ATRIBUÍDO", 130)]:
+            self.tree.heading(c, text=txt)
+            self.tree.column(c, width=w, anchor="w")
+        self.tree.column("id", anchor="center")
+        sb = ttk.Scrollbar(list_card, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=sb.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self._visualizar())
+        for tone in ("danger", "warning", "info", "success", "text_muted"):
+            self.tree.tag_configure(tone, foreground=p[tone])
+
+        detail_card = ttk.Frame(center, style="Card.TFrame", padding=SP["md"])
+        detail_card.pack(fill="both", expand=True, pady=(SP["md"], 0))
+        ttk.Label(detail_card, text="Detalhes do chamado", style="Subtitle.TLabel").pack(anchor="w")
+        self.text = tk.Text(detail_card, height=10, wrap="word", relief="flat", bg=p["surface"],
+                            fg=p["text"], font=FONTS["mono"], insertbackground=p["text"],
+                            padx=SP["sm"], pady=SP["sm"])
+        self.text.pack(fill="both", expand=True, pady=SP["sm"])
+
+        actions = ttk.Frame(detail_card, style="Card.TFrame")
         actions.pack(fill="x")
-        Button(actions, text="Atribuir", command=self._atribuir, bg=self.button_color, fg="white").pack(side="left", padx=4)
-        Button(actions, text="Status", command=self._atualizar_status, bg=self.button_color, fg="white").pack(side="left", padx=4)
-        Button(actions, text="Prioridade", command=self._atualizar_prioridade, bg=self.warning_color, fg="white").pack(side="left", padx=4)
-        Button(actions, text="Comentar", command=self._adicionar_comentario, bg=self.button_color, fg="white").pack(side="left", padx=4)
-        Button(actions, text="Deletar", command=self._deletar_ticket, bg=self.danger_color, fg="white").pack(side="left", padx=4)
+        ttk.Button(actions, text="Atribuir", style="Ghost.TButton", command=self._atribuir).pack(side="left", padx=(0, SP["xs"]))
+        ttk.Button(actions, text="Status", style="Primary.TButton", command=self._atualizar_status).pack(side="left", padx=SP["xs"])
+        ttk.Button(actions, text="Prioridade", style="Warning.TButton", command=self._atualizar_prioridade).pack(side="left", padx=SP["xs"])
+        ttk.Button(actions, text="Comentar", style="Ghost.TButton", command=self._adicionar_comentario).pack(side="left", padx=SP["xs"])
+        ttk.Button(actions, text="Deletar", style="Danger.TButton", command=self._deletar_ticket).pack(side="right")
 
-    def _refresh_list(self, *a):
+    # ----------------------------------------------------------------- dados
+    def _refresh(self, *a):
         tickets = self.sistema.listar_tickets()
-        self.listbox.delete(0, END)
+        q = self.search_var.get().strip().lower()
+        sf = self.status_filter.get()
+        pf = self.prioridade_filter.get()
+        status_map = {s.value.replace("_", " ").title(): s.value for s in StatusEnum}
+        if sf and sf != "Todos":
+            alvo = status_map.get(sf, sf)
+            tickets = [t for t in tickets if t.status == alvo]
+        if pf and pf != "Todas":
+            tickets = [t for t in tickets if t.prioridade == pf]
+        if q:
+            tickets = [t for t in tickets
+                       if q in (t.titulo or "").lower() or q in (t.id or "").lower()
+                       or q in (t.descricao or "").lower() or q in (t.atribuido_a or "").lower()]
+        ordem = {"CRITICA": 0, "ALTA": 1, "MEDIA": 2, "BAIXA": 3}
+        tickets.sort(key=lambda t: ordem.get(t.prioridade, 9))
+
+        self.tree.delete(*self.tree.get_children())
         for t in tickets:
-            display = f"{t.id} - {t.titulo} [{t.status}] ({t.prioridade})"
-            self.listbox.insert(END, display)
+            tone = PRIORIDADE_TONE.get(t.prioridade, "info")
+            st_txt = f"{STATUS_ICON.get(t.status, '•')} {t.status.replace('_', ' ').title()}"
+            pr_txt = f"{PRIORIDADE_ICON.get(t.prioridade, '•')} {t.prioridade.title()}"
+            self.tree.insert("", "end", iid=t.id,
+                             values=(t.id, t.titulo, st_txt, pr_txt, t.atribuido_a or "—"),
+                             tags=(tone,))
 
-    def _get_selected_id(self):
-        sel = self.listbox.curselection()
+        stats = self.sistema.obter_estatisticas()
+        self.stat_labels["total"].config(text=str(stats["total_tickets"]))
+        self.stat_labels["abertos"].config(text=str(stats["tickets_abertos"]))
+        self.stat_labels["andamento"].config(text=str(stats["por_status"].get("em_andamento", 0)))
+        self.stat_labels["criticos"].config(text=str(stats["tickets_criticos"]))
+
+    def _selected_id(self, warn=True):
+        sel = self.tree.selection()
         if not sel:
-            messagebox.showwarning("Seleção", "Selecione um ticket")
+            if warn:
+                from tkinter import messagebox
+                messagebox.showwarning("Seleção", "Selecione um chamado na lista.", parent=self.root)
             return None
-        return self.listbox.get(sel[0]).split(" - ")[0].strip()
+        return sel[0]
 
+    def _select(self, tid):
+        if tid and self.tree.exists(tid):
+            self.tree.selection_set(tid)
+            self.tree.see(tid)
+
+    # ----------------------------------------------------------------- ações
     def _novo_ticket(self):
-        w = Toplevel(self.root)
-        w.title("Novo Ticket")
-        Label(w, text="Título").pack()
-        titulo = Entry(w, width=60)
-        titulo.pack()
-        Label(w, text="Descrição").pack()
-        desc = Text(w, width=60, height=6)
-        desc.pack()
-        prio_var = StringVar(value=PrioridadeEnum.MEDIA.name)
-        OptionMenu(w, prio_var, *[p.name for p in PrioridadeEnum]).pack()
-        Label(w, text="Categoria (opcional)").pack()
-        categoria = Entry(w, width=40)
-        categoria.pack()
-        Label(w, text="Atribuir a (opcional)").pack()
-        atrib = Entry(w, width=40)
-        atrib.pack()
+        tk, ttk = self.tk, self.ttk
+        p = self.palette
+        w = tk.Toplevel(self.root)
+        w.title("Novo chamado")
+        w.geometry("520x580")
+        w.configure(bg=p["surface"])
+        w.transient(self.root)
+        frm = ttk.Frame(w, style="Card.TFrame", padding=SP["lg"])
+        frm.pack(fill="both", expand=True)
+        ttk.Label(frm, text="Abrir novo chamado", style="Subtitle.TLabel").pack(anchor="w", pady=(0, SP["md"]))
+
+        ttk.Label(frm, text="Título *", style="Muted.TLabel").pack(anchor="w")
+        titulo = ttk.Entry(frm)
+        titulo.pack(fill="x", pady=(SP["xs"], SP["sm"]))
+        ttk.Label(frm, text="Descrição *", style="Muted.TLabel").pack(anchor="w")
+        desc = tk.Text(frm, height=6, wrap="word", relief="flat", bg=p["surface_alt"], fg=p["text"],
+                       insertbackground=p["text"], padx=SP["sm"], pady=SP["sm"])
+        desc.pack(fill="x", pady=(SP["xs"], SP["sm"]))
+        ttk.Label(frm, text="Prioridade", style="Muted.TLabel").pack(anchor="w")
+        prio = tk.StringVar(value=PrioridadeEnum.MEDIA.name)
+        ttk.Combobox(frm, textvariable=prio, values=[x.name for x in PrioridadeEnum],
+                     state="readonly").pack(fill="x", pady=(SP["xs"], SP["sm"]))
+        ttk.Label(frm, text="Categoria (opcional)", style="Muted.TLabel").pack(anchor="w")
+        cat = ttk.Entry(frm)
+        cat.pack(fill="x", pady=(SP["xs"], SP["sm"]))
+        ttk.Label(frm, text="Atribuir a (opcional)", style="Muted.TLabel").pack(anchor="w")
+        atrib = ttk.Entry(frm)
+        atrib.pack(fill="x", pady=(SP["xs"], SP["md"]))
 
         def criar():
+            from tkinter import messagebox
             t = titulo.get().strip()
-            d = desc.get("1.0", END).strip()
+            d = desc.get("1.0", "end").strip()
             if not t or not d:
-                messagebox.showerror("Erro", "Título e descrição são obrigatórios")
+                messagebox.showerror("Erro", "Título e descrição são obrigatórios.", parent=w)
                 return
-            pr = prio_var.get()
-            cat = categoria.get().strip() or None
-            at = atrib.get().strip() or None
-            self.sistema.criar_ticket(titulo=t, descricao=d, prioridade=pr, categoria=cat, atribuido_a=at)
+            novo = self.sistema.criar_ticket(titulo=t, descricao=d, prioridade=prio.get(),
+                                             categoria=cat.get().strip() or None,
+                                             atribuido_a=atrib.get().strip() or None)
             w.destroy()
-            self._refresh_list()
+            self._refresh()
+            self._select(novo.id)
+            self._visualizar()
 
-        Button(w, text="Criar", command=criar).pack(pady=6)
+        bar = ttk.Frame(frm, style="Card.TFrame")
+        bar.pack(fill="x")
+        ttk.Button(bar, text="Cancelar", style="Ghost.TButton", command=w.destroy).pack(side="right", padx=(SP["xs"], 0))
+        ttk.Button(bar, text="Criar chamado", style="Success.TButton", command=criar).pack(side="right")
+        titulo.focus_set()
 
     def _visualizar(self, *a):
-        tid = self._get_selected_id()
+        tid = self._selected_id(warn=False)
         if not tid:
             return
-        info = self.sistema.visualizar_ticket(tid)
-        self.text.delete("1.0", END)
-        self.text.insert(END, info)
+        t = self.sistema.gerenciador.obter_ticket(tid)
+        if not t:
+            return
+        linhas = [
+            f"ID:           {t.id}",
+            f"Título:       {t.titulo}",
+            f"Status:       {STATUS_ICON.get(t.status, '')} {t.status.replace('_', ' ').title()}",
+            f"Prioridade:   {PRIORIDADE_ICON.get(t.prioridade, '')} {t.prioridade.title()}",
+            f"Categoria:    {t.categoria or '—'}",
+            f"Criado por:   {t.criado_por}",
+            f"Atribuído a:  {t.atribuido_a or '—'}",
+            f"Criado em:    {_fmt_data(t.criado_em)}",
+            f"Atualizado:   {_fmt_data(t.atualizado_em)}",
+            "",
+            "Descrição:",
+            f"  {t.descricao}",
+            "",
+            f"Comentários ({len(t.comentarios)}):",
+        ]
+        if t.comentarios:
+            for c in t.comentarios:
+                linhas.append(f"  • [{c['usuario']}] {_fmt_data(c['data'])}: {c['conteudo']}")
+        else:
+            linhas.append("  (nenhum)")
+        self.text.delete("1.0", "end")
+        self.text.insert("end", "\n".join(linhas))
+
+    def _pick(self, title, prompt, options, default=None):
+        tk, ttk = self.tk, self.ttk
+        p = self.palette
+        win = tk.Toplevel(self.root)
+        win.title(title)
+        win.geometry("340x170")
+        win.configure(bg=p["surface"])
+        win.transient(self.root)
+        win.grab_set()
+        frm = ttk.Frame(win, style="Card.TFrame", padding=SP["lg"])
+        frm.pack(fill="both", expand=True)
+        ttk.Label(frm, text=prompt, style="Muted.TLabel").pack(anchor="w")
+        var = tk.StringVar(value=default or options[0])
+        ttk.Combobox(frm, textvariable=var, values=options, state="readonly").pack(fill="x", pady=SP["sm"])
+        result = {"v": None}
+
+        def ok():
+            result["v"] = var.get()
+            win.destroy()
+
+        bar = ttk.Frame(frm, style="Card.TFrame")
+        bar.pack(fill="x", pady=(SP["sm"], 0))
+        ttk.Button(bar, text="Cancelar", style="Ghost.TButton", command=win.destroy).pack(side="right", padx=(SP["xs"], 0))
+        ttk.Button(bar, text="Confirmar", style="Primary.TButton", command=ok).pack(side="right")
+        self.root.wait_window(win)
+        return result["v"]
 
     def _atribuir(self):
-        tid = self._get_selected_id()
+        from tkinter import simpledialog
+        tid = self._selected_id()
         if not tid:
             return
-        nome = simpledialog.askstring("Atribuir", "Nome do usuário:")
-        if nome:
-            self.sistema.atribuir_ticket(tid, nome)
-            self._refresh_list()
+        nome = simpledialog.askstring("Atribuir", "Nome do responsável:", parent=self.root)
+        if nome and nome.strip():
+            self.sistema.atribuir_ticket(tid, nome.strip())
+            self._refresh()
+            self._select(tid)
+            self._visualizar()
 
     def _atualizar_status(self):
-        tid = self._get_selected_id()
+        tid = self._selected_id()
         if not tid:
             return
-        choices = [s.value for s in StatusEnum]
-        novo = simpledialog.askstring("Status", f"Escolha status: {choices}")
-        if novo and novo in choices:
+        novo = self._pick("Status", "Novo status:", [s.value for s in StatusEnum])
+        if novo:
             self.sistema.atualizar_status(tid, novo)
-            self._refresh_list()
-        else:
-            messagebox.showinfo("Info", "Status inválido ou cancelado.")
+            self._refresh()
+            self._select(tid)
+            self._visualizar()
 
     def _atualizar_prioridade(self):
-        tid = self._get_selected_id()
+        tid = self._selected_id()
         if not tid:
             return
-        choices = [p.name for p in PrioridadeEnum]
-        novo = simpledialog.askstring("Prioridade", f"Escolha prioridade: {choices}")
-        if novo and novo in choices:
-            self.sistema.atualizar_prioridade(tid, novo)
-            self._refresh_list()
-        else:
-            messagebox.showinfo("Info", "Prioridade inválida ou cancelado.")
+        nova = self._pick("Prioridade", "Nova prioridade:", [p.name for p in PrioridadeEnum])
+        if nova:
+            self.sistema.atualizar_prioridade(tid, nova)
+            self._refresh()
+            self._select(tid)
+            self._visualizar()
 
     def _adicionar_comentario(self):
-        tid = self._get_selected_id()
+        from tkinter import simpledialog
+        tid = self._selected_id()
         if not tid:
             return
-        texto = simpledialog.askstring("Comentário", "Comentário:")
-        if texto:
-            self.sistema.adicionar_comentario(tid, texto)
+        texto = simpledialog.askstring("Comentário", "Comentário:", parent=self.root)
+        if texto and texto.strip():
+            self.sistema.adicionar_comentario(tid, texto.strip())
+            self._refresh()
+            self._select(tid)
             self._visualizar()
 
     def _deletar_ticket(self):
-        tid = self._get_selected_id()
+        from tkinter import messagebox
+        tid = self._selected_id()
         if not tid:
             return
-        if messagebox.askyesno("Confirmar", f"Tem certeza que deseja deletar o ticket {tid}?"):
-            self.sistema.deletar_ticket(tid)
-            self._refresh_list()
-            self.text.delete("1.0", END)
-            self.text.insert(END, "Ticket deletado.")
+        if messagebox.askyesno("Confirmar", f"Deseja realmente deletar o chamado {tid}?", parent=self.root):
+            self.sistema.gerenciador.deletar_ticket(tid)
+            self._refresh()
+            self.text.delete("1.0", "end")
+            self.text.insert("end", "Chamado deletado.")
 
     def _gerar_relatorio(self):
-        rel = self.sistema.gerar_relatorio_completo()
-        w = Toplevel(self.root)
+        tk, ttk = self.tk, self.ttk
+        p = self.palette
+        w = tk.Toplevel(self.root)
         w.title("Relatório")
-        t = Text(w, width=100, height=30)
-        t.pack()
-        t.insert(END, rel)
+        w.geometry("680x520")
+        w.configure(bg=p["surface"])
+        w.transient(self.root)
+        frm = ttk.Frame(w, style="Card.TFrame", padding=SP["md"])
+        frm.pack(fill="both", expand=True)
+        ttk.Label(frm, text="Relatório do sistema", style="Subtitle.TLabel").pack(anchor="w", pady=(0, SP["sm"]))
+        txt = tk.Text(frm, wrap="none", relief="flat", bg=p["surface_alt"], fg=p["text"], font=FONTS["mono"])
+        txt.pack(fill="both", expand=True)
+        txt.insert("end", self.sistema.gerar_relatorio_completo())
+        txt.configure(state="disabled")
 
-    def _definir_usuario_campo(self, entry_field):
-        nome = entry_field.get().strip()
+    def _definir_usuario(self):
+        nome = self.usuario_var.get().strip()
         if nome:
             self.sistema.definir_usuario(nome)
-            self.usuario_atual.set(f"👤 {nome}")
-            entry_field.delete(0, END)
-            messagebox.showinfo("Sucesso", f"Usuário atual: {nome}")
+            self.user_badge.config(text=f"👤 {nome}")
+
+    def _toggle_tema(self):
+        self.theme_name = "escuro" if self.theme_name == "claro" else "claro"
+        self.palette = aplicar_tema(self.root, self.theme_name)
+        self._build_ui()
+        self._refresh()
 
     def run(self):
         self.root.mainloop()
@@ -951,52 +1280,64 @@ def executar_demo():
     print("Para acessar a interface gráfica, reinicie a aplicação!\n")
 
 
-def launch_public_submit():
-    """Abre uma janela simples para o público abrir um chamado (modo limit)
-    Não mostra listagens ou controles administrativos: apenas cria um ticket."""
+def launch_public_submit(theme_name="claro"):
+    """Abre uma janela pública para abrir um chamado (sem controles administrativos).
+
+    Usa o design system do TicketFlow e importa tkinter de forma preguiçosa.
+    """
+    import tkinter as tk
+    from tkinter import ttk, messagebox
+
     sistema = SistemaTickets()
-    root = Tk()
-    root.title("Abrir Chamado - TicketFlow")
-    root.geometry("520x420")
+    root = tk.Tk()
+    root.title("Abrir Chamado — TicketFlow")
+    root.geometry("520x560")
+    p = aplicar_tema(root, theme_name)
 
-    Label(root, text="Abrir Novo Chamado", font=("Helvetica", 14, "bold")).pack(pady=8)
+    header = ttk.Frame(root, style="Header.TFrame", padding=(SP["lg"], SP["md"]))
+    header.pack(fill="x")
+    ttk.Label(header, text="🎫 Abrir novo chamado", style="Title.TLabel").pack(side="left")
 
-    Label(root, text="Nome (opcional):").pack(anchor="w", padx=12)
-    nome_entry = Entry(root)
-    nome_entry.pack(fill="x", padx=12, pady=4)
+    frm = ttk.Frame(root, style="Card.TFrame", padding=SP["lg"])
+    frm.pack(fill="both", expand=True)
 
-    Label(root, text="Título:").pack(anchor="w", padx=12)
-    titulo_entry = Entry(root)
-    titulo_entry.pack(fill="x", padx=12, pady=4)
+    ttk.Label(frm, text="Seu nome (opcional)", style="Muted.TLabel").pack(anchor="w")
+    nome_entry = ttk.Entry(frm)
+    nome_entry.pack(fill="x", pady=(SP["xs"], SP["sm"]))
 
-    Label(root, text="Descrição:").pack(anchor="w", padx=12)
-    desc_text = Text(root, height=8)
-    desc_text.pack(fill="both", padx=12, pady=4, expand=True)
+    ttk.Label(frm, text="Título *", style="Muted.TLabel").pack(anchor="w")
+    titulo_entry = ttk.Entry(frm)
+    titulo_entry.pack(fill="x", pady=(SP["xs"], SP["sm"]))
 
-    Label(root, text="Prioridade:").pack(anchor="w", padx=12)
-    prio_var = StringVar(value=PrioridadeEnum.MEDIA.name)
-    OptionMenu(root, prio_var, *[p.name for p in PrioridadeEnum]).pack(padx=12, pady=4)
+    ttk.Label(frm, text="Descrição *", style="Muted.TLabel").pack(anchor="w")
+    desc_text = tk.Text(frm, height=7, wrap="word", relief="flat", bg=p["surface_alt"],
+                        fg=p["text"], insertbackground=p["text"], padx=SP["sm"], pady=SP["sm"])
+    desc_text.pack(fill="both", expand=True, pady=(SP["xs"], SP["sm"]))
 
-    Label(root, text="Categoria (opcional):").pack(anchor="w", padx=12)
-    cat_entry = Entry(root)
-    cat_entry.pack(fill="x", padx=12, pady=4)
+    ttk.Label(frm, text="Prioridade", style="Muted.TLabel").pack(anchor="w")
+    prio_var = tk.StringVar(value=PrioridadeEnum.MEDIA.name)
+    ttk.Combobox(frm, textvariable=prio_var, values=[x.name for x in PrioridadeEnum],
+                 state="readonly").pack(fill="x", pady=(SP["xs"], SP["sm"]))
+
+    ttk.Label(frm, text="Categoria (opcional)", style="Muted.TLabel").pack(anchor="w")
+    cat_entry = ttk.Entry(frm)
+    cat_entry.pack(fill="x", pady=(SP["xs"], SP["md"]))
 
     def enviar():
         titulo = titulo_entry.get().strip()
-        descricao = desc_text.get("1.0", END).strip()
+        descricao = desc_text.get("1.0", "end").strip()
         if not titulo or not descricao:
-            messagebox.showerror("Erro", "Título e descrição são obrigatórios")
+            messagebox.showerror("Erro", "Título e descrição são obrigatórios.", parent=root)
             return
         nome = nome_entry.get().strip() or None
-        prioridade = prio_var.get()
-        categoria = cat_entry.get().strip() or None
         if nome:
             sistema.definir_usuario(nome)
-        sistema.criar_ticket(titulo=titulo, descricao=descricao, prioridade=prioridade, categoria=categoria)
-        messagebox.showinfo("Sucesso", "Chamado enviado com sucesso. Obrigado!")
+        sistema.criar_ticket(titulo=titulo, descricao=descricao, prioridade=prio_var.get(),
+                             categoria=cat_entry.get().strip() or None)
+        messagebox.showinfo("Sucesso", "Chamado enviado com sucesso. Obrigado!", parent=root)
         root.destroy()
 
-    Button(root, text="Enviar Chamado", bg="#27ae60", fg="white", command=enviar).pack(pady=10)
+    ttk.Button(frm, text="Enviar chamado", style="Success.TButton", command=enviar).pack(fill="x")
     root.mainloop()
 
 

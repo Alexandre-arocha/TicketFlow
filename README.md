@@ -1,173 +1,137 @@
+# 🎫 TicketFlow — Sistema de Gerenciamento de Chamados
 
-# 🎫 TicketFlow - Sistema de Gerenciamento de Tickets
+**Versão 2.1** · Interface gráfica moderna (ttk) · Tema claro e escuro · CLI completa
 
-**Versão 2.0** | ✅ Pronto para Produção | 🎯 Interface Moderna
-
-Um sistema completo e profissional para gerenciar tickets de chamados com interface gráfica moderna, rastreabilidade completa, controle de prioridade e histórico detalhado.
-
----
-
-## 🌟 Destaques Principais
-
-- ✨ **Interface Gráfica Moderna** - GUI intuitiva com tkinter
-- 💻 **Interface CLI** - Linha de comando para usuários avançados
-- 🎨 **Temas Personalizáveis** - Múltiplos temas inclusos
-- 🔍 **Busca e Filtros Avançados** - Encontre tickets rapidamente
-- 📊 **Relatórios Completos** - Analise seus dados
-- 💾 **Persistência JSON** - Dados salvos automaticamente
-- ✅ **Totalmente Funcional** - Testado e pronto para uso real
+Sistema para abrir e gerenciar chamados (tickets) com prioridade, status,
+comentários e histórico completo. A interface gráfica usa um **design system**
+próprio (tokens de cor, tipografia e espaçamento) com dois temas, e o núcleo
+funciona de forma independente da GUI — inclusive em ambientes sem display.
 
 ---
 
-## 🚀 Início Rápido
+## 🚀 Início rápido
 
-### 1. Abrir a Interface Gráfica
 ```bash
+# Menu principal (GUI, CLI ou demonstração)
 python main.py
-# Escolha opção 1: Interface Gráfica
+
+# Direto na interface de linha de comando
+python main.py --cli
+
+# Demonstração com dados de exemplo
+python main.py --demo
 ```
 
-### 2. Ou abrir direto
-```bash
-python run_gui.py
-```
+> A interface gráfica exige **tkinter** (incluso na maioria das instalações do
+> Python). Em Linux, instale com `sudo apt install python3-tk` se necessário.
 
-### 3. Interface CLI
-```bash
-python run_cli.py
+### Pontos de entrada auxiliares
+
+| Script | Para quê |
+|--------|----------|
+| `python admin_view.py` | Abre direto o painel administrativo (GUI). |
+| `python admin_login.py` | Login de administrador via terminal e abre o painel. |
+| `python abrir_chamado.py` | Janela pública para o usuário final abrir um chamado. |
+| `python create_account.py` | Janela para criar uma nova conta de usuário. |
+
+---
+
+## 📦 Funcionalidades
+
+### Gerenciamento de chamados
+- Criar chamados com título, descrição, prioridade e categoria
+- Atualizar status e prioridade
+- Atribuir responsáveis
+- Comentários com autor e data
+- Histórico completo de todas as alterações
+- Deleção com confirmação
+
+### Estados e prioridades
+| Status | | Prioridade | |
+|--------|---|------------|---|
+| 🔴 Aberto | 🟡 Em andamento | 🔥 Crítica | ⚠️ Alta |
+| ⏸️ Pausado | ✅ Resolvido | 📌 Média | 💤 Baixa |
+| ⬛ Fechado | 🔄 Reaberto | | |
+
+### Interface gráfica (ttk)
+- Barra de estatísticas (total, abertos, em andamento, críticos)
+- Lista em tabela (`Treeview`) com linhas coloridas por prioridade
+- Filtros por status, prioridade e busca em tempo real
+- Painel de detalhes com comentários e histórico
+- **Alternância de tema claro/escuro** com um clique
+
+### CLI
+Menu interativo completo no terminal para todas as operações, útil em
+servidores e ambientes sem interface gráfica.
+
+---
+
+## 🎨 Design System
+
+Os tokens de design ficam em `main.py` e são reutilizados por todas as janelas:
+
+- **`THEMES`** — temas `"claro"` e `"escuro"`, cada um com paleta completa
+  (`bg`, `surface`, `text`, `primary`, `success`, `warning`, `danger`, etc.).
+- **`FONTS`** — escala tipográfica (`h1`, `h2`, `body`, `small`, `stat`, `mono`).
+- **`SP`** — escala de espaçamento (múltiplos de 4px).
+- **`STATUS_TONE` / `PRIORIDADE_TONE`** — mapeiam status e prioridade para uma
+  cor semântica.
+- **`aplicar_tema(root, nome)`** — configura os estilos `ttk` de um tema e
+  devolve a paleta resolvida.
+
+Para abrir a GUI já em um tema específico:
+
+```python
+from main import InterfaceGUI
+InterfaceGUI(theme_name="escuro").run()
 ```
 
 ---
 
-## 📦 Funcionalidades Completas
-
-### 🎯 Gerenciamento de Tickets
-- ✅ Criar tickets com título, descrição, prioridade e categoria
-- ✅ Visualizar detalhes completos
-- ✅ Atualizar status em tempo real
-- ✅ Gerenciar prioridades (Baixa, Média, Alta, Crítica)
-- ✅ Atribuir responsáveis
-- ✅ Deletar tickets
-- ✅ Adicionar comentários
-
-### 📊 Estados e Prioridades
-**Estados:**
-- 🔴 Aberto
-- 🟡 Em Andamento
-- ⏸️ Pausado
-- ✅ Resolvido
-- ⬛ Fechado
-- 🔄 Reaberto
-
-**Prioridades:**
-- 🔥 CRÍTICA (Urgente)
-- ⚠️ ALTA (Importante)
-- 📌 MÉDIA (Normal)
-- 💤 BAIXA (Baixa)
-
-### 📈 Recursos Avançados
-- 🔍 Pesquisa em tempo real
-- 🎯 Filtros por status/prioridade
-- 📋 Relatórios detalhados
-- 📝 Histórico completo de alterações
-- 💬 Comentários com rastreamento
-- 👤 Controle de usuários
-- 📅 Timestamps automáticos
-- 🔄 Ordenação inteligente
-
----
-
-## 📁 Estrutura do Projeto
+## 🗂️ Estrutura do projeto
 
 ```
 TicketFlow/
-├── main.py                    # Menu principal com 4 opções
-├── run_gui.py                # Inicializador direto da GUI
-├── run_cli.py                # Inicializador direto da CLI
-├── interface_gui.py          # Interface gráfica (NOVO - v2.0)
-├── interface_cli.py          # Interface CLI
-├── sistema_tickets.py        # Lógica central
-├── models.py                 # Modelos de dados
-├── gerenciador_dados.py      # Persistência JSON
-├── config.py                 # Temas e configurações (NOVO)
-├── test_functionality.py     # Testes (NOVO)
-├── tickets.json              # Base de dados
-├── GUIA_USUARIO.md          # Guia completo de uso (NOVO)
-├── DOCUMENTACAO.md          # Documentação técnica (NOVO)
-├── README.md                # Este arquivo (ATUALIZADO)
-└── LICENSE                  # Licença MIT
+├── main.py                 # Núcleo + design system + GUI + CLI (tudo consolidado)
+├── admin_view.py           # Atalho: abre o painel administrativo (GUI)
+├── admin_login.py          # Login de administrador (terminal) → painel
+├── abrir_chamado.py        # Janela pública para abrir chamados
+├── create_account.py       # Janela de criação de conta
+├── test_functionality.py   # Testes (núcleo roda sem tkinter)
+├── tickets.json            # Base de dados dos chamados (gerada/atualizada)
+├── users.json              # Base de usuários (gerada em runtime)
+├── README.md · CHANGELOG.md · LICENSE
 ```
+
+`main.py` está organizado em seções: **Modelos** → **Persistência
+(`GerenciadorDados`)** → **Lógica de negócio (`SistemaTickets`)** →
+**Usuários (`UserManager`)** → **Design System** → **GUI (`InterfaceGUI`)** →
+**CLI (`InterfaceCLI`)**.
 
 ---
 
-## 🖥️ Interface Gráfica (NOVO em v2.0)
+## 👤 Usuários e autenticação
 
-### Layout Intuitivo
-```
-┌───────────────────────────────────────────────────────────────┐
-│   🎫 TicketFlow - Sistema de Gerenciamento de Chamados       │
-└───────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────┬──────────────────────────────┐
-│    PAINEL ESQUERDO              │   PAINEL DE DETALHES         │
-│                                 │                              │
-│ 👤 Usuário Atual: [_________]   │ ┌──────────────────────────┐ │
-│                                 │ │ Detalhes do Ticket       │ │
-│ 🔍 Pesquisar: [_________]       │ │ ID: ABC12345             │ │
-│                                 │ │ Título: ...              │ │
-│ 🎯 Status: [Todos ▼]            │ │ Status: ✅ Resolvido     │ │
-│ ⭐ Prioridade: [Todos ▼]        │ │ Prioridade: 🔥 CRÍTICA   │ │
-│                                 │ │                          │ │
-│ 📋 Tickets:                     │ │ [✏️][🎯][⭐][💬][🗑️]   │
-│ ┌──────────────────────────────┐│ └──────────────────────────┘ │
-│ │ ID123 | ✅ Título  | 📌 MED  ││                              │
-│ │ ID124 | 🟡 Título  | 🔥 CRIT ││                              │
-│ │ ID125 | 🔴 Título  | ⚠️ ALTA ││                              │
-│ └──────────────────────────────┘│                              │
-│                                 │                              │
-│ [➕][👁️][📋][🔄]              │                              │
-└─────────────────────────────────┴──────────────────────────────┘
-```
-
-### Recursos da GUI
-- 🖱️ Duplo clique para visualizar
-- 🔄 Atualização em tempo real
-- 🎨 Temas personalizáveis
-- 📱 Design responsivo
-- ⌨️ Atalhos intuitivos
-- 🎯 Ordenação automática
+- Um administrador padrão é criado automaticamente: usuário **`admin`**,
+  senha **`adim`**. Recomenda-se criar uma conta própria e trocar essa senha.
+- As senhas são armazenadas como hash SHA‑256 em `users.json`.
 
 ---
 
-## 💻 Exemplos de Uso
+## 🧪 Testes
 
-### Criar um Novo Ticket
-```
-1. Clique em [➕ Novo Ticket]
-2. Preencha: Título, Descrição, Prioridade
-3. Clique em [✅ Criar Ticket]
+```bash
+python test_functionality.py
 ```
 
-### Filtrar Tickets
-```
-1. Selecione um Status
-2. Selecione uma Prioridade
-3. Digite na Pesquisa
-4. Lista atualiza automaticamente
-```
-
-### Gerar Relatório
-```
-1. Clique em [📋 Relatório]
-2. Janela com estatísticas é aberta
-3. Copie ou analise os dados
-```
+Os testes de núcleo (modelos, persistência, lógica, autenticação e design
+system) **não dependem de tkinter**. O teste de tkinter é opcional: se a
+biblioteca não estiver instalada, ele é **pulado** em vez de falhar a suíte.
 
 ---
 
-## 📊 Dados de Exemplo
+## 🧱 Estrutura de um chamado (JSON)
 
-### Estrutura de um Ticket
 ```json
 {
   "id": "ABC12345",
@@ -178,167 +142,25 @@ TicketFlow/
   "criado_por": "João Silva",
   "atribuido_a": "Maria Santos",
   "categoria": "Bug",
-  "criado_em": "2025-12-24T10:30:15",
-  "atualizado_em": "2025-12-24T11:45:30",
-  "comentarios": [...],
-  "historico": [...]
+  "criado_em": "2026-06-16T10:30:15",
+  "atualizado_em": "2026-06-16T11:45:30",
+  "comentarios": [],
+  "historico": []
 }
 ```
 
 ---
 
-## 🎨 Temas Disponíveis
+## 🎯 Roadmap
 
-No arquivo `config.py`, mude:
-```python
-THEME_ACTIVE = "THEME_DEFAULT"  # Escolha um:
-```
-
-- `THEME_DEFAULT` - Moderno (padrão) ⭐
-- `THEME_DARK` - Escuro
-- `THEME_LIGHT` - Claro
-- `THEME_CORPORATE` - Corporativo
-- `THEME_MINIMAL` - Minimalista
-- `THEME_NEON` - Neon (Gamer)
-- `THEME_SOLARIZED` - Solarized (Dev)
-
----
-
-## 🔧 Configuração Avançada
-
-### Personalizar Interface
-Edite `config.py`:
-```python
-WINDOW_WIDTH = 1400
-WINDOW_HEIGHT = 700
-AUTO_REFRESH_SECONDS = 0
-CONFIRM_DELETE = True
-```
-
-### Backup Automático
-```python
-AUTO_BACKUP = True
-BACKUP_COUNT = 5
-```
-
----
-
-## 🧪 Testes
-
-Execute testes para verificar tudo funciona:
-```bash
-python test_functionality.py
-```
-
-Resultado esperado:
-```
-✅ Importar Módulos - PASSOU
-✅ Criar Tickets - PASSOU
-✅ Tkinter - PASSOU
-✅ Persistência JSON - PASSOU
-✅ Operações de Status - PASSOU
-🎉 TODOS OS TESTES PASSARAM!
-```
-
----
-
-## 📚 Documentação
-
-- **[GUIA_USUARIO.md](GUIA_USUARIO.md)** - Guia completo do usuário
-- **[DOCUMENTACAO.md](DOCUMENTACAO.md)** - Documentação técnica
-- **[config.py](config.py)** - Configurações e temas
-- **[test_functionality.py](test_functionality.py)** - Testes
-
----
-
-## 🐛 Troubleshooting
-
-### Interface não abre
-```bash
-pip install --upgrade tkinter
-```
-
-### Arquivo não encontrado
-```bash
-# Arquivo tickets.json é criado automaticamente
-# Se precisar resetar:
-echo {"tickets": []} > tickets.json
-```
-
-### Permissão negada
-```bash
-# Windows: Clique direito → Propriedades → Segurança
-# Linux/Mac: chmod 755 .
-```
-
----
-
-## 🎯 Roadmap Futuro
-
-- [ ] Suporte a múltiplos usuários/autenticação
-- [ ] Banco de dados (SQLite/PostgreSQL)
+- [ ] Persistência em banco de dados (SQLite/PostgreSQL)
 - [ ] API REST
-- [ ] Aplicativo Mobile
+- [ ] Exportação (CSV/PDF)
 - [ ] Notificações
-- [ ] Exportação (PDF, Excel)
-- [ ] Temas mais personalizáveis
+- [ ] Mais temas no design system
 
 ---
 
 ## 📜 Licença
 
-Este projeto está sob a licença **MIT**. Veja [LICENSE](LICENSE) para detalhes.
-
----
-
-## 👨‍💻 Informações da Versão
-
-| Item | Valor |
-|------|-------|
-| **Versão** | 2.0 |
-| **Status** | ✅ Produção |
-| **Python** | 3.8+ |
-| **Tkinter** | 8.6+ |
-| **Última Atualização** | 24/12/2025 |
-| **Autor** | TicketFlow Team |
-
----
-
-## 🎓 Para Desenvolvedores
-
-Para entender a arquitetura e contribuir:
-1. Leia [DOCUMENTACAO.md](DOCUMENTACAO.md)
-2. Explore `sistema_tickets.py` para lógica
-3. Modifique `interface_gui.py` para UI
-4. Execute testes: `python test_functionality.py`
-
----
-
-## 💡 Dicas de Uso
-
-✅ **Sempre defina seu usuário** antes de criar tickets  
-✅ **Use filtros** para encontrar tickets mais rápido  
-✅ **Adicione comentários** para rastrear discussões  
-✅ **Gere relatórios** regularmente  
-✅ **Faça backup** periodicamente  
-
----
-
-## 🎉 Começar Agora!
-
-```bash
-python main.py
-# Escolha opção 1 para Interface Gráfica
-```
-
-**Bem-vindo ao TicketFlow! 🎫**
-
-
-```bash
-python main.py
-```
-
-#### Demonstração
-```bash
-python main.py --demo
-```
+Distribuído sob a licença **MIT**. Veja [LICENSE](LICENSE).
